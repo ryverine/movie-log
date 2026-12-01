@@ -2,7 +2,8 @@ const express = require("express");
 const movies = require("../controllers/movieController");
 const search = require("../controllers/searchController");
 const auth = require("../controllers/authController");
-const { requireAuth } = require("../middleware/auth");
+const admin = require("../controllers/adminController");
+const { requireAuth, requireRole } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -22,7 +23,9 @@ router.post("/movies", movies.addMovie);
 router.put("/movies/:id", movies.updateMovie);
 router.delete("/movies/:id", movies.removeMovie);
 
-// Any unmatched /api route answers with JSON, not Express's HTML error page
+router.get("/admin/stats", requireRole("admin"), admin.getStats);
+
+// Catch-all: Any unmatched /api route answers with JSON, not Express's HTML error page
 router.use((req, res) => {
     res.status(404).json({ error: `No route for ${req.method} ${req.originalUrl}` });
 });

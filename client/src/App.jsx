@@ -5,6 +5,7 @@ import { request, getToken, clearToken, setUnauthorizedHandler } from "./api";
 
 const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
+
 function Poster({ src, title }) {
   const [failed, setFailed] = useState(false);
 
@@ -54,6 +55,11 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
 
+  // Admin
+  const [stats, setStats] = useState(null);
+  const [statsError, setStatsError] = useState("");
+
+
   // Any expired token anywhere in the app lands here
   useEffect(() => {
     setUnauthorizedHandler((message) => {
@@ -88,6 +94,16 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
+  // Load stats for admin tab
+  useEffect(() => {
+    if (user?.role === "admin" && activeTab === "admin") {
+      loadStats();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, activeTab]);
+
+
+
   function startSlowNotice() {
     const timer = setTimeout(() => setIsSlow(true), 3000);
     return () => {
@@ -110,6 +126,7 @@ export default function App() {
     setStatus("");
     setEditingId(null);
     setActiveTab("library");
+    setStats(null);
   }
 
   function handleSignedIn(newUser) {
@@ -128,6 +145,16 @@ export default function App() {
     } finally {
       stopNotice();
       setMoviesLoaded(true);
+    }
+  }
+
+  async function loadStats() {
+    setStatsError("");
+    try {
+      const data = await request("/admin/stats");
+      setStats(data);
+    } catch (err) {
+      if (err.status !== 401) setStatsError(err.message);
     }
   }
 
@@ -250,10 +277,17 @@ export default function App() {
 
   function handleTabKeyDown(e) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const next = activeTab === "library" ? "search" : "library";
+    const tabs = user.role === "admin"
+      ? ["library", "search", "admin"]
+      : ["library", "search"];
+    const i = tabs.indexOf(activeTab);
+    const next = e.key === "ArrowRight"
+      ? tabs[(i + 1) % tabs.length]
+      : tabs[(i - 1 + tabs.length) % tabs.length];
     setActiveTab(next);
     document.getElementById(`tab-${next}`)?.focus();
   }
+
 
   const savedIds = new Set(movies.map((m) => m.imdbID));
 
@@ -318,6 +352,21 @@ export default function App() {
         >
           Search
         </button>
+        {user.role === "admin" && (
+          <button
+            type="button"
+            className="tab"
+            role="tab"
+            id="tab-admin"
+            aria-selected={activeTab === "admin"}
+            aria-controls="panel-admin"
+            tabIndex={activeTab === "admin" ? 0 : -1}
+            onClick={() => setActiveTab("admin")}
+            onKeyDown={handleTabKeyDown}
+          >
+            Admin
+          </button>
+        )}
       </div>
 
       <main>
@@ -687,6 +736,100 @@ export default function App() {
             </div>
           </section>
         )}
+
+        {activeTab === "admin" && user.role === "admin" && (
+          <section
+            className="tab-panel"
+            role="tabpanel"
+            id="panel-admin"
+            aria-labelledby="tab-admin"
+            tabIndex={-1}
+          >
+            <div className="panel-inner">
+              {statsError && (
+                <div className="message message-error" role="alert">
+                  <span>{statsError}</span>
+                  <button type="button" onClick={loadStats}>Retry</button>
+                </div>
+              )}
+
+              {!stats && !statsError && <p>Loading statistics...</p>}
+
+              {stats && (
+                <>
+                  <div className="stat-grid">
+                    <div className="stat"><strong>{stats.users}</strong><span>Users</span></div>
+                    <div className="stat"><strong>{stats.movies}</strong><span>Movies saved</span></div>
+                    <div className="stat"><strong>{stats.moviesPerUser}</strong><span>Avg per user</span></div>
+                    <div className="stat">
+                      <strong>{stats.averageRating ?? "—"}</strong>
+                      <span>Avg rating</span>
+                    </div>
+                  </div>
+
+                  <h3>Most saved movies</h3>
+                  {stats.topMovies.length === 0 ? (
+                    <p>No movies yet.</p>
+                  ) : (
+                    <table className="stat-table">
+                      <thead>
+                        <tr><th>Movie</th><th>Libraries</th></tr>
+                      </thead>
+                      <tbody>
+                        {stats.topMovies.map((m) => (
+                          <tr key={m.imdbID}>
+                            <td>{m.title}</td>
+                            <td>{m.count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+
+                  <h3>Popular genres</h3>
+                  {stats.topGenres.length === 0 ? (
+                    <p>No genre data yet.</p>
+                  ) : (
+                    <table className="stat-table">
+                      <thead>
+                        <tr><th>Genre</th><th>Movies</th></tr>
+                      </thead>
+                      <tbody>
+                        {stats.topGenres.map((g) => (
+                          <tr key={g.genre}>
+                            <td>{g.genre}</td>
+                            <td>{g.count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+
+                  <h3>Newest accounts</h3>
+                  <table className="stat-table">
+                    <thead>
+                      <tr><th>Username</th><th>Role</th><th>Joined</th></tr>
+                    </thead>
+                    <tbody>
+                      {stats.recentUsers.map((u) => (
+                        <tr key={u.username}>
+                          <td>{u.username}</td>
+                          <td>{u.role}</td>
+                          <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <p className="admin-note">
+                    Aggregate data only. Individual libraries are private.
+                  </p>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
       </main>
     </div>
   );

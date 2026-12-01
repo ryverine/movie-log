@@ -515,3 +515,61 @@ button:disabled {
   margin: 0;
   color: #93c5fd;
 }
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.stat {
+  padding: 16px;
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.stat span {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.stat-table {
+  width: 100%;
+  margin-bottom: 24px;
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.stat-table th,
+.stat-table td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.stat-table th {
+  background: #f9fafb;
+  font-weight: 600;
+}
+
+.stat-table tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-note {
+  font-size: 0.85rem;
+  color: #6b7280;
+  font-style: italic;
+}
